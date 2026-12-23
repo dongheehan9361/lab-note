@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>간이 실험 노트</title>
+<meta name="claude:search" content="실험 결과를 표에 간단히 적으면 바로 그래프로 보여 주는 앱입니다. 실험별로 조건, 측정값, 메모를 저장하고 꺾은선, 산점도, 막대그래프와 오차막대, 추세선을 봅니다. 엑셀 붙여넣기와 CSV, PNG 저장을 지원합니다. 파란 머리띠와 흰 바탕의 실험 노트, lab notebook, quick plot 도구입니다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12171e);--ink:light-dark(#10131a,#eceff3);--sub:light-dark(#5b626d,#a3abb7);--rule:light-dark(#d9dde3,#343c47);--grid:light-dark(#e6e9ed,#29303a);--minor:light-dark(#f3f5f7,#1a2028);--axis:light-dark(#9aa2ad,#5c6673);--blue:light-dark(#0b4f8a,#0a3f6e);--link:light-dark(#0b4f8a,#8cc3f3);--red:light-dark(#c1121f,#c9303b);--err:light-dark(#b00f1b,#ff9298);--tint:light-dark(#eaf2f9,#1b2b3b);
+--s0:light-dark(#257de0,#338ced);--s1:light-dark(#f47230,#e76624);--s2:light-dark(#00b894,#00a888);--s3:light-dark(#f2a600,#d28e05)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--rule);background:var(--bg);border-radius:4px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--link)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+input,select,textarea{width:100%;font-size:16px;color:var(--ink);min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:4px;background:var(--bg)}
+textarea{resize:vertical;min-height:112px;display:block}
+label{font-size:14px;color:var(--sub);display:block}
+h2{font-size:18px;font-weight:600;margin:0}
+header{background:var(--blue);color:#fff}
+header>div,.app{max-width:1400px;margin:auto;padding-inline:max(16px,2.5vw)}
+header>div{display:flex;align-items:center;gap:16px;padding-block:12px;flex-wrap:wrap}
+h1{font:600 24px/1.2 "Noto Serif KR",serif;margin:0;flex:1}
+#stat{font-size:14px;color:#fff}header button{border-color:#fff8;background:none;color:#fff}
+#new{background:#fff;color:#0b4f8a;font-weight:600}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;padding-block:20px 48px}
+#list{display:grid;gap:2px;margin-top:10px}
+#list button{height:auto;min-height:56px;text-align:left;border:0;padding:8px 10px;display:block;width:100%}
+#list button:hover{background:var(--minor)}
+#list button[aria-current=true]{background:var(--tint)}
+#list b,#list span{display:block;overflow:hidden;text-overflow:ellipsis}#list b{font-weight:500}#list span{font-size:13px;color:var(--sub)}
+#title{font:600 clamp(24px,3vw,34px)/1.2 "Noto Serif KR",serif;border:0;border-radius:0;border-bottom:2px solid var(--ink);padding:4px 0 8px;min-height:52px}
+.meta{display:grid;grid-template-columns:170px minmax(0,1fr);gap:12px;margin-top:12px}
+.work{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:22px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:4px 0 0 4px;margin:0}.seg button:last-child{border-radius:0 4px 4px 0}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue);position:relative}
+.chk{display:flex;gap:6px;align-items:center;min-height:44px;color:var(--ink);font-size:15px;padding-right:6px}.chk input{width:18px;height:18px;min-height:0;accent-color:var(--blue)}
+#err{width:auto}
+#plot{position:relative;margin-top:10px;height:clamp(320px,46vh,480px)}
+#plot>svg{display:block;width:100%;height:100%;touch-action:pan-y}
+#tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--axis);border-radius:4px;padding:8px 10px;font-size:14px;line-height:1.5;max-width:240px;top:8px}
+#tip div{display:flex;gap:6px;align-items:center}
+#hint{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:16px 16px 40px 60px}#hint p{margin:0;max-width:24em}
+#fit{list-style:none;margin:8px 0 0;padding:0;font-size:15px}#fit li{display:flex;gap:8px;align-items:baseline;border-top:1px solid var(--rule);padding:8px 0}#fit svg{flex:none;align-self:center}
+.names{display:grid;grid-template-columns:2fr 1fr 2fr 1fr;gap:8px;margin:10px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{border:1px solid var(--rule);padding:0;vertical-align:top;font-weight:400;text-align:left}
+td input,th input{border:0;border-radius:0;background:none}th{background:var(--minor)}
+th>div{display:flex;align-items:center}th svg{flex:none;margin-left:8px}
+td:not(:last-child),th:not(:last-child){min-width:124px}
+td:last-child,th:last-child{width:44px}
+.x{border:0;background:none;width:44px;padding:0;color:var(--sub);flex:none}
+td small{display:block;font-size:13px;color:var(--sub);padding:0 10px 6px}td .bad{color:var(--err)}
+.help{font-size:14px;color:var(--sub);margin:8px 0}
+.danger{color:var(--err)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:4px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);z-index:5}
+#toast button{background:none;color:inherit;border-color:currentColor}
+@media(min-width:1140px){.work{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr);gap:16px}#list{display:flex;overflow-x:auto}#list button{flex:0 0 170px}}
+@media(max-width:560px){.names{grid-template-columns:2fr 1fr}.meta{grid-template-columns:minmax(0,1fr)}h1{flex-basis:100%}#stat{flex:1}}
+</style></head><body>
+<header><div><h1>간이 실험 노트</h1><span id="stat" role="status">불러오는 중</span><button id="retry" hidden>다시 저장</button><button id="new">새 실험</button></div></header>
+<div class="app">
+<nav aria-label="실험 목록"><input id="q" type="search" placeholder="제목·메모 검색" aria-label="실험 검색"><div id="list"></div></nav>
+<main>
+<input id="title" aria-label="실험 제목" placeholder="실험 제목">
+<div class="meta"><label>날짜<input id="date" type="date"></label><label>목적·조건<input id="cond" placeholder="예: 25 °C, pH 7.0, 3회 반복"></label></div>
+<div class="work">
+<section aria-label="그래프">
+<div class="row"><div class="seg" id="type" role="group" aria-label="그래프 종류"><button data-t="line">꺾은선</button><button data-t="scatter">산점도</button><button data-t="bar">막대</button></div>
+<select id="err" aria-label="오차막대"><option value="sd">오차: 표준편차</option><option value="se">오차: 표준오차</option><option value="none">오차 없음</option></select>
+<label class="chk"><input type="checkbox" id="trend">추세선</label><label class="chk"><input type="checkbox" id="zero">0부터</label></div>
+<div id="plot"><svg id="svg" tabindex="0" role="img" aria-label="실험 결과 그래프"></svg><div id="hint"><p>측정값을 입력하면 여기에 그래프가 그려집니다.</p><button id="demo">예시로 채워 보기</button></div><div id="tip" hidden></div></div>
+<ul id="fit"></ul>
+<div class="row" id="dl" hidden style="margin-top:8px"><button id="png">그래프 PNG 저장</button><button id="csv">데이터 CSV 저장</button></div>
+</section>
+<section aria-label="측정값">
+<div class="row"><h2 style="flex:1">측정값</h2><button id="undo">되돌리기</button><button id="addS">계열 추가</button></div>
+<div class="names"><label>X축 이름<input id="xn" placeholder="시간"></label><label>단위<input id="xu" placeholder="min"></label><label>Y축 이름<input id="yn" placeholder="흡광도"></label><label>단위<input id="yu" placeholder="AU"></label></div>
+<div class="scroll"><table id="tb"></table></div>
+<p class="help">반복 측정은 한 칸에 띄어 쓰세요(예: 1.2 1.4 1.3). 평균과 오차를 자동 계산합니다. 엑셀 표도 그대로 붙여 넣을 수 있습니다.</p>
+<button id="addR">행 추가</button>
+<label style="margin-top:20px">결과·메모<textarea id="memo" placeholder="관찰한 점, 결론, 다음에 해 볼 것"></textarea></label>
+<div class="row" style="margin-top:12px"><button id="dup">조건 복제</button><button id="del" class="danger">실험 삭제</button></div>
+</section></div></main></div>
+<div id="toast" role="status" hidden><span></span><button>되돌리기</button></div>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),clone=o=>JSON.parse(JSON.stringify(o));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const today=()=>{const d=new Date;return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const MAX=4,row=n=>({x:'',v:Array(n).fill('')});
+const blank=()=>({title:'',date:today(),cond:'',memo:'',xn:'',xu:'',yn:'',yu:'',type:'line',err:'sd',trend:false,zero:false,series:[{name:'계열 1',c:0}],rows:Array.from({length:5},()=>row(1)),at:Date.now()});
+const F=['title','date','cond','memo','xn','xu','yn','yu'];
+const exps=new Map,pending=new Map,fresh=new Set,gone=new Set,mine=new Set;
+let db=null,cur='',E=null,hist=[],histAt=0,inflight=null,timer=0,failed=false,loaded=false,G=null,sel=-1,toastT=0,toastF=null,dateSet=false,downloads=null;
+
+/* ---- 계산 ---- */
+const num=s=>/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)?Number(s):NaN;
+function cell(s){const t=String(s??'').trim();if(!t)return null;const a=t.split(/[\s;\/]+/).map(v=>v.replace(/,$/,'')).filter(Boolean).map(num);
+ if(!a.length||a.some(v=>!isFinite(v)))return{bad:true};
+ const n=a.length,m=a.reduce((p,c)=>p+c,0)/n,sd=n>1?Math.sqrt(a.reduce((p,c)=>p+(c-m)**2,0)/(n-1)):0;return{n,m,sd,se:sd/Math.sqrt(n)}}
+const fmt=(v,n=4)=>{if(!v)return'0';const a=Math.abs(v);return a>=1e6||a<1e-3?v.toExponential(2):String(Number(v.toPrecision(n)))};
+function ticks(lo,hi,n){if(lo===hi){const p=Math.abs(lo)*.1||1;lo-=p;hi+=p}const r=(hi-lo)/n,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].find(k=>k*p>=r*.999)*p,a=[];
+ for(let i=Math.floor(lo/s+1e-9);i<=Math.ceil(hi/s-1e-9);i++)a.push(Number((i*s).toPrecision(12)));return a}
+function model(e){const xs=e.rows.map(r=>String(r.x??'').trim()),used=e.rows.map((r,i)=>r.v.some(v=>{const c=cell(v);return c&&!c.bad}));
+ const xnum=used.some(Boolean)&&xs.every((x,i)=>!used[i]||isFinite(num(x))),numeric=xnum&&e.type!=='bar';
+ const idx=e.rows.map((_,i)=>i).filter(i=>used[i]);if(xnum)idx.sort((a,b)=>num(xs[a])-num(xs[b]));
+ const S=e.series.map((s,k)=>({...s,pts:idx.map((i,j)=>{const c=cell(e.rows[i].v[k]);return c&&!c.bad?{...c,j,x:numeric?num(xs[i]):j,lab:xs[i]||`${i+1}행`,e:e.err==='none'?0:c[e.err]}:null}).filter(Boolean)}));
+ if(numeric)S.forEach(s=>{const n=s.pts.length;if(n<3)return;const mx=s.pts.reduce((p,q)=>p+q.x,0)/n,my=s.pts.reduce((p,q)=>p+q.m,0)/n;let a=0,b=0,c=0;s.pts.forEach(q=>{a+=(q.x-mx)*(q.m-my);b+=(q.x-mx)**2;c+=(q.m-my)**2});if(b)s.fit={a:a/b,b:my-a/b*mx,r:c?a*a/b/c:1}});
+ return{numeric,S,labs:idx.map(i=>xs[i]||`${i+1}행`),any:idx.length>0}}
+
+/* ---- 그래프 ---- */
+const shape=(c,x,y,f,bg,r=5)=>{const a=`fill="${f}" stroke="${bg}" stroke-width="2" paint-order="stroke"`;return c===0?`<circle cx="${x}" cy="${y}" r="${r}" ${a}/>`:c===1?`<rect x="${x-r+.5}" y="${y-r+.5}" width="${2*r-1}" height="${2*r-1}" ${a}/>`:`<path d="${c===2?`M${x} ${y-r-1}l${r+1} ${2*r}h${-2*r-2}z`:`M${x} ${y-r-1.5}l${r+1.5} ${r+1.5}l${-r-1.5} ${r+1.5}l${-r-1.5} ${-r-1.5}z`}" ${a}/>`};
+const chip=c=>`<svg width="16" height="16" aria-hidden="true">${shape(c,8,8,`var(--s${c})`,'none')}</svg>`;
+const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
+const KEYS=['bg','ink','sub','grid','minor','axis','s0','s1','s2','s3'];
+const pal=()=>Object.fromEntries(KEYS.map(k=>{probe.style.color=`var(--${k})`;return[k,getComputedStyle(probe).color]}));
+const LIGHT={bg:'#ffffff',ink:'#10131a',sub:'#5b626d',grid:'#e6e9ed',minor:'#f3f5f7',axis:'#9aa2ad',s0:'#257de0',s1:'#f47230',s2:'#00b894',s3:'#f2a600'};
+const unit=(n,u)=>[n,u&&`(${u})`].filter(Boolean).join(' ');
+function build(e,W,H,P,title){
+ const M=model(e),bar=e.type==='bar',all=M.S.flatMap(s=>s.pts),leg=M.S.length>1;
+ let o='',top=(title?40:8)+32;const T=(x,y,s,a='start',c=P.sub,z=13,w=400)=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="${z}" font-weight="${w}">${esc(s)}</text>`;
+ if(title)o+=T(16,28,title,'start',P.ink,20,600);
+ const cut=s=>s.length>12?s.slice(0,11)+'…':s,wid=s=>[...s].reduce((p,c)=>p+(c.charCodeAt(0)>255?13:8),0);
+ if(leg){let x=8;M.S.forEach(s=>{const n=cut(s.name||'이름 없음'),w=wid(n)+34;if(x+w>W-8&&x>8){x=8;top+=22}o+=shape(s.c,x+8,top-22,P['s'+s.c],P.bg)+T(x+20,top-17,n,'start',P.ink);x+=w});top+=24}
+ let lo=0,hi=1;if(M.any){lo=Math.min(...all.map(p=>p.m-p.e));hi=Math.max(...all.map(p=>p.m+p.e));if(bar||e.zero){lo=Math.min(0,lo);hi=Math.max(0,hi)}}
+ const yt=ticks(lo,hi,Math.max(3,Math.round((H-top)/70)));lo=yt[0];hi=yt.at(-1);
+ const L=Math.max(40,...yt.map(t=>fmt(t).length*8+16)),R=W-18,B=H-48,y=v=>B-(v-lo)/(hi-lo)*(B-top);
+ o+=T(8,top-14,unit(e.yn,e.yu)||'Y');
+ for(let k=0;k<yt.length-1;k++)for(let j=1;j<5;j++){const q=y(yt[k]+(yt[k+1]-yt[k])*j/5);o+=`<path d="M${L} ${q}H${R}" stroke="${P.minor}"/>`}
+ let xt=[],x;const n=Math.max(1,M.labs.length),band=(R-L)/n;
+ if(M.numeric||!M.any){const xs=all.map(p=>p.x);xt=ticks(M.any?Math.min(...xs):0,M.any?Math.max(...xs):10,Math.max(2,Math.round((R-L)/90)));const a=xt[0],b=xt.at(-1);x=v=>L+8+(v-a)/(b-a)*(R-L-16);
+  for(let k=0;k<xt.length-1;k++)for(let j=0;j<5;j++){const q=x(xt[k]+(xt[k+1]-xt[k])*j/5);o+=`<path d="M${q} ${top}V${B}" stroke="${j?P.minor:P.grid}"/>`}
+  xt.forEach(t=>o+=T(x(t),B+18,fmt(t),'middle'))}
+ else{x=j=>L+band*(j+.5);const w=Math.max(...M.labs.map(s=>wid(cut(s))))+10,st=Math.ceil(w/band);M.labs.forEach((s,j)=>{if(j%st===0)o+=T(x(j),B+18,cut(s),'middle')})}
+ yt.forEach(t=>o+=`<path d="M${L} ${y(t)}H${R}" stroke="${t===0&&lo<0?P.axis:P.grid}"/>`+T(L-8,y(t)+4,fmt(t),'end'));
+ o+=`<path d="M${L} ${B}H${R}" stroke="${P.axis}"/>`+T((L+R)/2,H-8,unit(e.xn,e.xu)||'X','middle');
+ const ns=M.S.length,bw=Math.max(2,Math.min(24,band*.8/ns-2)),pos=[];
+ const px=(s,k,p)=>bar?x(p.j)+(k-(ns-1)/2)*(bw+2):x(p.x);
+ if(M.any){
+ if(e.trend&&!bar)M.S.forEach(s=>{if(!s.fit)return;const a=s.pts[0].x,b=s.pts.at(-1).x,f=v=>s.fit.a*v+s.fit.b;o+=`<path clip-path="url(#cp)" d="M${x(a)} ${y(f(a))}L${x(b)} ${y(f(b))}" stroke="${P['s'+s.c]}" stroke-width="1.5" stroke-dasharray="6 4" fill="none"/>`});
+ M.S.forEach((s,k)=>{const c=P['s'+s.c];
+  if(e.type==='line'&&s.pts.length>1)o+=`<path d="M${s.pts.map(p=>px(s,k,p)+' '+y(p.m)).join('L')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  s.pts.forEach(p=>{const X=px(s,k,p),Y=y(p.m),z=y(0);
+   if(bar){const h=Math.abs(Y-z),r=Math.min(4,h,bw/2),d=Y<z?1:-1;o+=`<path d="M${X-bw/2} ${z}V${Y+d*r}Q${X-bw/2} ${Y} ${X-bw/2+r} ${Y}H${X+bw/2-r}Q${X+bw/2} ${Y} ${X+bw/2} ${Y+d*r}V${z}z" fill="${c}"/>`}
+   if(p.e){const u=y(p.m+p.e),v=y(p.m-p.e);o+=`<path d="M${X} ${u}V${v}M${X-5} ${u}h10M${X-5} ${v}h10" stroke="${bar?P.ink:c}" stroke-width="1.5"/>`}
+   if(!bar)o+=shape(s.c,X,Y,c,P.bg);
+   const gx=x(bar?p.j:p.x);let g=pos.find(g=>Math.abs(g.x-gx)<.5);if(!g)pos.push(g={x:gx,lab:p.lab,it:[]});g.it.push({s,p})})})}
+ pos.sort((a,b)=>a.x-b.x);
+ return{M,pos,top,B,W,svg:`<defs><clipPath id="cp"><rect x="${L}" y="${top}" width="${R-L}" height="${B-top}"/></clipPath></defs>`+o}}
+function draw(){const s=$('svg'),W=s.clientWidth,H=s.clientHeight;if(!W||!E)return;G=build(E,W,H,pal());s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ s.innerHTML=G.svg+`<path id="ch" d="M0 ${G.top}V${G.B}" stroke="var(--sub)" visibility="hidden"/>`;$('hint').hidden=G.M.any;tip(-1);
+ const d=G.M;$('fit').innerHTML=!d.any?'':d.S.filter(q=>q.pts.length).map(q=>{const a=q.pts.reduce((p,c)=>c.m>p.m?c:p),b=q.pts.reduce((p,c)=>c.m<p.m?c:p);let t=`최대 ${fmt(a.m)} (${a.lab}), 최소 ${fmt(b.m)} (${b.lab})`;
+  if(E.trend&&E.type!=='bar')t+=q.fit?` · 추세 y = ${fmt(q.fit.a)}x ${q.fit.b<0?'−':'+'} ${fmt(Math.abs(q.fit.b))}, R² = ${q.fit.r.toFixed(3)} (평균값 기준)`:' · 추세선은 X가 숫자이고 서로 다른 점이 3개 이상일 때 표시됩니다';
+  return`<li>${chip(q.c)}<span><b>${esc(q.name||'이름 없음')}</b> ${esc(t)}</span></li>`}).join('')}
+function tip(i){sel=i;const t=$('tip'),g=G?.pos[i],c=$('ch');t.hidden=!g;if(!c)return;c.setAttribute('visibility',g?'visible':'hidden');if(!g)return;c.setAttribute('transform',`translate(${g.x} 0)`);
+ t.innerHTML=`<b>${esc(unit(E.xn,'')||'X')} ${esc(g.lab)}${G.M.numeric&&E.xu?' '+esc(E.xu):''}</b>`+g.it.map(({s,p})=>`<div>${chip(s.c)}<span>${esc(s.name)} <b>${fmt(p.m)}</b>${p.n>1?` ± ${fmt(E.err==='se'?p.se:p.sd,2)} (n=${p.n})`:''}</span></div>`).join('');
+ const w=t.offsetWidth;t.style.left=Math.max(0,Math.min(G.W-w,g.x+14+w>G.W?g.x-w-14:g.x+14))+'px'}
+$('svg').addEventListener('pointermove',e=>{if(!G?.pos.length)return;const X=e.clientX-$('svg').getBoundingClientRect().left;let b=0;G.pos.forEach((g,i)=>{if(Math.abs(g.x-X)<Math.abs(G.pos[b].x-X))b=i});if(b!==sel)tip(b)});
+$('svg').addEventListener('pointerleave',()=>tip(-1));$('svg').addEventListener('blur',()=>tip(-1));
+$('svg').addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d&&G.pos.length){e.preventDefault();tip(Math.max(0,Math.min(G.pos.length-1,sel+d)))}});
+
+/* ---- 화면 ---- */
+const note=s=>{const c=cell(s);return!c?'':c.bad?'<small class="bad">숫자를 확인하세요. 구분은 띄어쓰기로</small>':c.n>1?`<small>평균 ${fmt(c.m)} ± ${fmt(c.sd,2)} (n=${c.n})</small>`:''};
+function table(){const n=E.series.length;$('tb').innerHTML=`<thead><tr><th style="padding:9px 10px">${esc(unit(E.xn,E.xu)||'X')}</th>${E.series.map((s,k)=>`<th><div>${chip(s.c)}<input id="h-${k}" data-h="${k}" value="${esc(s.name)}" aria-label="계열 ${k+1} 이름">${n>1?`<button class="x" data-ds="${k}" aria-label="계열 ${k+1} 삭제">✕</button>`:''}</div></th>`).join('')}<th></th></tr></thead><tbody>`+
+ E.rows.map((r,i)=>`<tr><td><input id="c-${i}-0" data-r="${i}" data-c="0" value="${esc(r.x)}" autocomplete="off" aria-label="${i+1}행 X"></td>${E.series.map((_,k)=>`<td><input id="c-${i}-${k+1}" data-r="${i}" data-c="${k+1}" value="${esc(r.v[k])}" autocomplete="off" aria-label="${i+1}행 계열 ${k+1}"><span>${note(r.v[k])}</span></td>`).join('')}<td><button class="x" data-dr="${i}" aria-label="${i+1}행 삭제">✕</button></td></tr>`).join('')+'</tbody>';$('addS').disabled=n>=MAX}
+function controls(){for(const b of $('type').children)b.setAttribute('aria-pressed',b.dataset.t===E.type);$('err').value=E.err;$('trend').checked=E.trend;$('zero').checked=E.zero||E.type==='bar';$('trend').disabled=$('zero').disabled=E.type==='bar';$('undo').disabled=!hist.length}
+function render(){const a=document.activeElement,id=a?.id,p=a?.selectionStart;F.forEach(f=>$(f).value=E[f]??'');table();controls();draw();list();const b=id&&$(id);if(b&&b!==document.activeElement){b.focus();try{b.setSelectionRange(p,p)}catch{}}}
+function list(){const q=$('q').value.trim().toLowerCase();const a=[...exps].filter(([,e])=>!q||[e.title,e.cond,e.memo,e.date].join(' ').toLowerCase().includes(q)).sort((x,y)=>String(y[1].date).localeCompare(String(x[1].date))||(y[1].at||0)-(x[1].at||0));
+ $('list').innerHTML=a.map(([id,e])=>`<button data-id="${esc(id)}" aria-current="${id===cur}"><b>${esc(e.title||'제목 없는 실험')}</b><span>${esc(e.date)}</span></button>`).join('')||'<p class="help">일치하는 실험이 없습니다.</p>'}
+function open(id){cur=id;E=exps.get(id);hist=[];histAt=0;dateSet=false;render()}
+function create(e=blank()){const id=uid();exps.set(id,e);fresh.add(id);open(id);return id}
+const touched=id=>pending.has(id)||inflight===id;
+
+/* ---- 저장 ---- */
+function status(){const w=pending.size||inflight;$('retry').hidden=!failed;$('stat').textContent=failed?'저장하지 못했습니다':db===false?'이 화면에서는 저장되지 않습니다':!loaded?(w?'연결되면 저장합니다':'불러오는 중'):w?'저장 중':'저장됨'}
+function queue(id,v){pending.set(id,v);failed=false;status();clearTimeout(timer);timer=setTimeout(flush,700)}
+async function flush(){if(inflight||!db)return;while(pending.size){const[id,v]=pending.entries().next().value;pending.delete(id);inflight=id;status();
+  try{if(v){const d=clone(v);d.rev=uid();mine.add(d.rev);await db.doc('experiments/'+id).set(d);fresh.delete(id)}else await db.doc('experiments/'+id).delete()}
+  catch(x){if(!pending.has(id))pending.set(id,v);failed=true;inflight=null;status();return}
+  inflight=null}status()}
+function before(big){const t=Date.now();if(big||t-histAt>900){hist.push(JSON.stringify(E));if(hist.length>60)hist.shift()}histAt=big?0:t}
+function changed(all){E.at=Date.now();if(fresh.has(cur)&&!dateSet&&!pending.has(cur)&&!inflight){E.date=today();$('date').value=E.date}queue(cur,E);all?render():(controls(),draw(),list())}
+const edit=(f,all=true)=>{before(true);f();changed(all)};
+function toast(s,f){clearTimeout(toastT);const t=$('toast');t.firstElementChild.textContent=s;t.lastElementChild.hidden=!f;toastF=f;t.hidden=false;toastT=setTimeout(()=>t.hidden=true,8000)}
+$('toast').lastElementChild.onclick=()=>{$('toast').hidden=true;toastF?.()};
+$('retry').onclick=()=>{failed=false;flush()};
+
+/* ---- 입력 ---- */
+F.forEach(f=>$(f).addEventListener('input',e=>{before();E[f]=e.target.value;if(f==='date')dateSet=true;changed();if(f==='xn'||f==='xu')$('tb').rows[0].cells[0].textContent=unit(E.xn,E.xu)||'X'}));
+$('tb').addEventListener('input',e=>{const d=e.target.dataset;before();if(d.h!=null)E.series[d.h].name=e.target.value;else{const r=E.rows[d.r];if(d.c==='0')r.x=e.target.value;else{r.v[d.c-1]=e.target.value;e.target.nextElementSibling.innerHTML=note(e.target.value)}}changed()});
+$('tb').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;if(d.dr!=null)edit(()=>{E.rows.splice(d.dr,1);if(!E.rows.length)E.rows.push(row(E.series.length))});if(d.ds!=null)edit(()=>{E.series.splice(d.ds,1);E.rows.forEach(r=>r.v.splice(d.ds,1))})});
+$('tb').addEventListener('keydown',e=>{const d=e.target.dataset;if(e.isComposing||d.r==null)return;const k={Enter:1,ArrowDown:1,ArrowUp:-1}[e.key];if(!k)return;e.preventDefault();const r=+d.r+k;if(r<0)return;if(r>=E.rows.length){if(e.key!=='Enter')return;edit(()=>E.rows.push(row(E.series.length)))}const t=$(`c-${r}-${d.c}`);t.focus();t.select()});
+$('tb').addEventListener('paste',e=>{const d=e.target.dataset,t=e.clipboardData.getData('text');if(d.r==null||!/[\t\n]/.test(t.replace(/\r?\n$/,'')))return;e.preventDefault();
+ let g=t.replace(/\r/g,'').replace(/\n+$/,'').split('\n').map(l=>l.split('\t').map(c=>c.trim().replace(/[+-]?\d{1,3}(,\d{3})+(?=\.|\D|$)/g,m=>m.replace(/,/g,''))));let lost=false;
+ edit(()=>{const r0=+d.r,c0=+d.c,w=Math.max(...g.map(r=>r.length));while(E.series.length<Math.min(MAX,c0+w-1))addSeries();
+  const hd=g[0].slice(c0?0:1);if(g.length>1&&hd.length&&hd.every(c=>c&&!isFinite(num(c.split(/\s+/)[0])))){hd.forEach((c,i)=>{const s=E.series[(c0||1)-1+i];if(s)s.name=c});if(!c0&&g[0][0])E.xn=g[0][0];g=g.slice(1)}
+  g.forEach((r,i)=>{while(E.rows.length<=r0+i)E.rows.push(row(E.series.length));r.forEach((c,j)=>{const k=c0+j;if(!k)E.rows[r0+i].x=c;else if(k<=E.series.length)E.rows[r0+i].v[k-1]=c;else lost=true})})});
+ if(lost)toast('계열은 4개까지라 나머지 열은 넣지 않았습니다.')});
+function addSeries(){const c=[0,1,2,3].find(c=>!E.series.some(s=>s.c===c));E.series.push({name:`계열 ${E.series.length+1}`,c});E.rows.forEach(r=>r.v.push(''))}
+$('addS').onclick=()=>E.series.length<MAX&&edit(addSeries);
+$('addR').onclick=()=>{edit(()=>E.rows.push(row(E.series.length)));$(`c-${E.rows.length-1}-0`).focus()};
+$('type').onclick=e=>{const t=e.target.dataset.t;if(t&&t!==E.type)edit(()=>E.type=t,false)};
+$('err').onchange=e=>edit(()=>E.err=e.target.value,false);
+$('trend').onchange=e=>edit(()=>E.trend=e.target.checked,false);$('zero').onchange=e=>edit(()=>E.zero=e.target.checked,false);
+$('undo').onclick=()=>{if(!hist.length)return;E=JSON.parse(hist.pop());histAt=0;exps.set(cur,E);changed(true)};
+$('q').oninput=list;$('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)open(b.dataset.id)};
+$('new').onclick=()=>{const f=[...fresh].find(i=>!touched(i));f&&exps.has(f)?open(f):create();$('title').focus()};
+$('dup').onclick=()=>{const e=clone(E);delete e.rev;e.title=(e.title||'제목 없는 실험')+' 복제';e.date=today();e.memo='';e.at=Date.now();e.rows.forEach(r=>r.v=r.v.map(()=>''));queue(create(e),e);toast('축, 조건, X값을 복제했습니다. 측정값만 새로 입력하세요.')};
+function next(){const a=[...exps].sort((x,y)=>(y[1].at||0)-(x[1].at||0))[0];a?open(a[0]):create()}
+$('del').onclick=()=>{const id=cur,e=E,saved=!fresh.has(id)||touched(id);exps.delete(id);gone.add(id);if(saved)queue(id,null);next();toast('실험을 삭제했습니다.',()=>{gone.delete(id);exps.set(id,e);if(saved)queue(id,e);open(id)})};
+$('demo').onclick=()=>edit(()=>{Object.assign(E,{title:E.title||'예시: 온도별 효소 반응',cond:E.cond||'pH 7.0, 3회 반복 (가상 데이터)',xn:'시간',xu:'min',yn:'흡광도',yu:'AU',type:'line',series:[{name:'25 °C',c:0},{name:'37 °C',c:1}],rows:[['0','0.05 0.06 0.05','0.05 0.05 0.06'],['5','0.14 0.17 0.15','0.27 0.31 0.29'],['10','0.26 0.23 0.27','0.52 0.47 0.55'],['15','0.35 0.38 0.33','0.71 0.78 0.74'],['20','0.44 0.49 0.46','0.93 0.88 0.97'],['30','0.66 0.61 0.69','1.18 1.27 1.22']].map(([x,...v])=>({x,v}))})});
+
+/* ---- 내보내기 ---- */
+const fname=x=>((E.title||'실험').replace(/[\\/:*?"<>|\n]/g,' ').trim().slice(0,60)||'실험')+'.'+x;
+async function save(filename,data){try{await downloads.save({filename,data})}catch{toast('파일을 저장하지 않았습니다.')}}
+$('csv').onclick=()=>{const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"',c=[['제목',E.title],['날짜',E.date],['목적·조건',E.cond],['메모',E.memo],[],[unit(E.xn,E.xu)||'X',...E.series.flatMap(s=>[s.name+' 원자료',s.name+' 평균',s.name+' 표준편차',s.name+' n'])],...E.rows.filter(r=>r.x||r.v.some(Boolean)).map(r=>[r.x,...r.v.flatMap(v=>{const c=cell(v);return c&&!c.bad?[v,c.m,c.n>1?c.sd:'',c.n]:[v,'','','']})])];
+ save(fname('csv'),new Blob(['\ufeff'+c.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}))};
+$('png').onclick=()=>{if(!G.M.any)return toast('먼저 측정값을 입력하세요.');const W=1000,H=620,s=`<svg xmlns="http://www.w3.org/2000/svg" width="${W*2}" height="${H*2}" viewBox="0 0 ${W} ${H}" font-family="'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>${build(E,W,H,LIGHT,E.title||'실험 결과').svg}</svg>`,i=new Image;
+ i.onload=()=>{const c=document.createElement('canvas');c.width=W*2;c.height=H*2;c.getContext('2d').drawImage(i,0,0);c.toBlob(b=>save(fname('png'),b),'image/png')};i.onerror=()=>toast('그림을 만들지 못했습니다.');i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)};
+
+/* ---- 시작 ---- */
+function take(snap){const seen=new Set;let hit=false;
+ snap.docs.forEach(s=>{const id=s.id;seen.add(id);if(gone.has(id)||touched(id))return;const d=clone(s.data());if(mine.has(d.rev)||exps.get(id)?.rev===d.rev&&d.rev)return;const e={...blank(),...d};exps.set(id,e);fresh.delete(id);if(id===cur){E=e;hist=[];hit=true}});
+ if(!snap.metadata?.fromCache)for(const id of[...exps.keys()])if(!seen.has(id)&&!fresh.has(id)&&!touched(id)){exps.delete(id);if(id===cur)hit=true}
+ const first=!loaded;loaded=true;
+ if(first&&fresh.has(cur)&&!touched(cur)&&seen.size){exps.delete(cur);fresh.delete(cur);next()}else if(!exps.has(cur))next();else hit?render():list();
+ status()}
+async function start(d={}){
+ (d.items||[]).forEach(([id,e])=>{exps.set(id,e);if(d.fresh?.includes(id))fresh.add(id);pending.set(id,e)});
+ d.cur&&exps.has(d.cur)?open(d.cur):create();const want=d.cur;status();
+ const ro=new ResizeObserver(draw);ro.observe($('svg'));
+ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+ const mo=new MutationObserver(draw);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ const use=async n=>{try{return await window.claude?.use?.(n)||null}catch{return null}};
+ use('downloads').then(v=>{downloads=v;$('dl').hidden=!v});
+ const slow=setTimeout(()=>{if(!loaded&&db!==false)$('stat').textContent='저장소 연결이 늦어지고 있습니다'},10000);
+ db=await use('db')||false;if(!db){clearTimeout(slow);return status()}
+ db.collection('experiments').onSnapshot(s=>{clearTimeout(slow);const f=!loaded;take(s);if(f){if(want&&exps.has(want)&&want!==cur)open(want);flush()}},()=>{clearTimeout(slow);$('stat').textContent='기록을 불러오지 못했습니다. 새로고침해 주세요'});
+}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({cur,fresh:[...fresh],items:[...exps].filter(([id])=>touched(id)||failed&&pending.has(id))}));
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}</script></body></html>
